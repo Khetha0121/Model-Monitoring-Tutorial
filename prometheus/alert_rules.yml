@@ -1,0 +1,33 @@
+groups:
+  - name: model-monitoring
+    rules:
+      - alert: DatasetDriftDetected
+        expr: dataset_drift_detected == 1
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Dataset-level drift detected"
+          description: "{{ $value | humanizePercentage }} of monitored features are drifting from the reference distribution (dataset_drift_share={{ $value }})."
+
+      - alert: HighPredictionLatency
+        expr: histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket{handler="/predict"}[5m])) by (le)) > 0.5
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "p95 prediction latency is high"
+          description: "p95 latency for /predict has exceeded 500ms for 2 minutes."
+
+      - alert: HighErrorRate
+        expr: |
+          sum(rate(http_requests_total{status=~"5.."}[5m]))
+          /
+          sum(rate(http_requests_total[5m]))
+          > 0.05
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Elevated 5xx error rate"
+          description: "More than 5% of requests have returned 5xx in the last 5 minutes."
